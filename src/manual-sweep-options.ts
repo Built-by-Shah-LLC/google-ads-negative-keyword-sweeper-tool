@@ -25,6 +25,7 @@ export interface ManualSweepCliOptions {
   candidateLimitPerOrganization: number | null;
   archiveRevision?: string;
   manualRequestId?: string;
+  locationScopeRequired?: boolean;
   requestSource: "command_line" | "built_ads_manager_ui";
 }
 
@@ -40,6 +41,7 @@ export function parseManualSweepCliArguments(argumentsList: string[]): ManualSwe
   };
   for (let index = 0; index < argumentsList.length; index += 1) {
     const argument = argumentsList[index];
+    if (argument === "--location-scope-required") { options.locationScopeRequired = true; continue; }
     if (argument === "--all-organizations") {
       options.allOrganizations = true;
       continue;
@@ -97,6 +99,7 @@ export function parseManualSweepCliArguments(argumentsList: string[]): ManualSwe
     }
     throw new Error(`Unknown argument '${argument}'.`);
   }
+  if (options.locationScopeRequired && (!options.manualRequestId || options.requestSource !== "built_ads_manager_ui" || !options.customerId || options.allOrganizations)) throw new Error("Location sweeps require one browser manual request.");
   return options;
 }
 
@@ -224,6 +227,7 @@ export function buildManualSweepOptions(
     return {
       ...base,
       customerId: cli.customerId,
+      ...(cli.locationScopeRequired ? { locationScopeRequired: true } : {}),
       ...(cli.requestSource === "built_ads_manager_ui" ? { expectedArchiveRevisions: { [cli.customerId.replaceAll("-", "")]: cli.archiveRevision ?? "0" } } : {}),
       dateRange,
       // The run's requested date is the range end (inclusive), recorded as

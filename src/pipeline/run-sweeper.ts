@@ -53,6 +53,7 @@ import {
 } from "./process-organization.js";
 
 export interface SweepOptions {
+  locationScopeRequired?: boolean;
   rootDirectory: string;
   date: string | null;
   customerId: string | null;
@@ -181,6 +182,7 @@ export async function runSweeper(config: AppConfig, rules: RuleSet, options: Swe
   let selectedCount = 0;
   let organizationsCompleted = 0;
   let summaries: OrganizationSummary[] = [];
+  let locationScope: import("./location-sweep-scope.js").LocationSweepScope | null = null;
   let deliverManualReport: ((message: RunReportMessage | null) => Promise<void>) | undefined;
   try {
     logger.info({
@@ -233,8 +235,9 @@ export async function runSweeper(config: AppConfig, rules: RuleSet, options: Swe
       if (account) await archivePersistence?.withArchiveFence(account, async () => undefined);
       const manualReport = services.manualReport;
       if (manualReport && archivePersistence && account && activeDateRange && requestedDateSource === "BUILT_ADS_MANAGER_UI") {
-        try {
+        {
           if (await archivePersistence.bindManualSweepReport(manualReport.requestId, account, activeDateRange)) {
+            locationScope = await archivePersistence.manualLocationScope(manualReport.requestId);
             deliverManualReport = async (message) => {
               try {
                 await archivePersistence.deliverManualSweepReport(account, manualReport, message);
@@ -242,12 +245,11 @@ export async function runSweeper(config: AppConfig, rules: RuleSet, options: Swe
                 logger.warn({ event: "manual_sweep_email_evidence_unavailable" }, "Manual report delivery could not finish");
               }
             };
-          }
-        } catch {
-          logger.warn({ event: "manual_sweep_email_request_unavailable" }, "Manual report request could not be matched");
+          } else { throw new Error("The manual sweep request could not be bound. No account data was classified."); }
         }
       }
     }
+    if (options.locationScopeRequired && !locationScope) throw new Error("A confirmed location scope is required. No account-wide fallback is permitted.");
     const discovered = await telemetry.track("ORGANIZATION_DISCOVERY", {}, () =>
       fetchOrganizations(googleAds, config.googleAds.loginCustomerId)
     );
@@ -362,6 +364,7 @@ export async function runSweeper(config: AppConfig, rules: RuleSet, options: Swe
         processingDate,
         {
           googleAds,
+          locationScope,
           classifier,
           artifacts,
           telemetry,

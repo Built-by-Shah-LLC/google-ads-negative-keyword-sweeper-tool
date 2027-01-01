@@ -20,6 +20,8 @@ import type {
 } from "../persistence.js";
 import { boundedRedactedJson, safeDatabaseMessage, stableStringify } from "./redaction.js";
 
+import { readLocationSweepScope, type LocationSweepScope } from "../../pipeline/location-sweep-scope.js";
+
 interface AccountHandle {
   id: string;
   accountId: string;
@@ -241,6 +243,18 @@ export class PostgresSweepPersistence implements SweepPersistence {
           AND request.created_at > now() - interval '45 minutes' AND request.sweep_run_id IS NULL
       `, [this.organizationId, requestId, runId, account.id, account.revision, range.startDate, range.endDate]);
       return result.rowCount === 1;
+    });
+  }
+
+  async manualLocationScope(requestId: string): Promise<LocationSweepScope | null> {
+    return this.transaction(async client => {
+      const result = await client.query<{ location_id: string | null; work_date: string | null; location_scope_snapshot: unknown }>(`
+        SELECT location_id::text, work_date::text, location_scope_snapshot FROM manual_keyword_sweep_requests
+        WHERE organization_id=$1 AND id=$2::uuid AND sweep_run_id=$3::uuid AND dispatch_state <> 'rejected'
+      `, [this.organizationId, requestId, this.requiredRunId()]);
+      const row = result.rows[0];
+      if (!row) throw new Error("The manual request could not be bound to this run.");
+      return readLocationSweepScope(row.location_scope_snapshot, row.location_id, row.work_date);
     });
   }
 

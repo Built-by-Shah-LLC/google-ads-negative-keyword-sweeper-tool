@@ -78,7 +78,10 @@ export interface ProgressLogger {
   warn(fields: Record<string, unknown>, message: string): void;
 }
 
+import { filterLocationSweepRows, type LocationSweepScope } from "./location-sweep-scope.js";
+
 interface ProcessOrganizationDependencies {
+  locationScope?: LocationSweepScope | null;
   googleAds: GoogleAdsClient;
   classifier: KeywordClassifier;
   artifacts: RunArtifacts;
@@ -144,16 +147,18 @@ export async function processOrganization(
       startDate: dateRange.startDate,
       endDate: dateRange.endDate
     }, "Fetching organization search terms from Google Ads");
-    const [rows, fetchedPositiveKeywords] = await Promise.all([
+    const [fetchedRows, fetchedPositiveKeywords] = await Promise.all([
       dependencies.telemetry.track("GOOGLE_SEARCH_TERM_FETCH", errorContext, () =>
-        fetchSearchTermsForDateRange(dependencies.googleAds, organization.customerId, dateRange)
+        fetchSearchTermsForDateRange(dependencies.googleAds, organization.customerId, dateRange, dependencies.locationScope?.campaigns.map(item => item.campaignId))
       ),
       dependencies.telemetry.track("GOOGLE_POSITIVE_KEYWORD_FETCH", errorContext, () =>
         fetchPositiveKeywords(dependencies.googleAds, organization.customerId, {
-          campaignNameContains: dependencies.campaignNameContains
+          campaignNameContains: dependencies.campaignNameContains,
+          campaignIds: dependencies.locationScope?.campaigns.map(item => item.campaignId),
         })
       )
     ]);
+    const rows = filterLocationSweepRows(fetchedRows, dependencies.locationScope);
     positiveKeywords = fetchedPositiveKeywords;
     rawRowCount = rows.length;
     dependencies.logger?.info({
