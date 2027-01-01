@@ -143,3 +143,7 @@ workbook. The diagnostic workbook is retained as an operator artifact.
   here; Cloud Run task retries are idempotent through `execution_key`).
 - No rollback/removal workflow. Any future apply or removal workflow requires
   its own approved task per DEV-9.
+
+## DEV-87 location manual requests
+
+Ads Manager migration 0094 must precede this manual-job image. Every browser request passes its durable manual request ID, including no-email runs. Binding failure stops processing. A location request reads its immutable, server-resolved campaign/date allocation snapshot, restricts provider campaign reads, and filters daily search-term facts before aggregation, artifacts, classification and persistence. Empty allocation means empty evidence, never account-wide fallback. Account requests retain a null location scope. The manual job remains mutation-disabled.

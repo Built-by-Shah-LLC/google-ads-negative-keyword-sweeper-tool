@@ -20,6 +20,7 @@ export const POSITIVE_KEYWORD_CAMPAIGN_FILTER = {
 } as const;
 
 export interface PositiveKeywordFetchOptions {
+  campaignIds?: readonly string[] | undefined;
   /** Case-insensitive campaign-name substring. Null/blank disables the name gate. */
   campaignNameContains?: string | null | undefined;
 }
@@ -36,7 +37,8 @@ export async function fetchPositiveKeywords(
   customerId: string,
   options: PositiveKeywordFetchOptions = {}
 ): Promise<PositiveKeywordCriterion[]> {
-  const campaignIds = await fetchPositiveKeywordCampaignIds(client, customerId, options);
+  const campaignIds = (await fetchPositiveKeywordCampaignIds(client, customerId, options))
+    .filter(id => options.campaignIds === undefined || options.campaignIds.includes(id));
   if (campaignIds.length === 0) return [];
 
   const criteria: PositiveKeywordCriterion[] = [];

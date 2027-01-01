@@ -14,10 +14,12 @@ const CAMPAIGN_ID_QUERY_CHUNK_SIZE = 200;
 export async function fetchSearchTermsForDateRange(
   client: GoogleAdsClient,
   customerId: string,
-  dateRange: DateRange
+  dateRange: DateRange,
+  allocatedCampaignIds?: readonly string[]
 ): Promise<SearchTermRow[]> {
   assertDateRange(dateRange);
-  const passingCampaigns = await fetchCampaignsPassingSweepFilter(client, customerId);
+  const passingCampaigns = (await fetchCampaignsPassingSweepFilter(client, customerId))
+    .filter(campaign => allocatedCampaignIds === undefined || allocatedCampaignIds.includes(campaign.campaignId));
   if (passingCampaigns.length === 0) return [];
 
   const rows: SearchTermRow[] = [];
